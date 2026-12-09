@@ -12,3 +12,4 @@ __pycache__/
 # Project 2: compiled course checker (build it from Check_LE4.c on each machine).
 /project_2/Check_LE4
 /project_2/Check_LE4.exe
+/project_2/de_bruijn_z10.txt
