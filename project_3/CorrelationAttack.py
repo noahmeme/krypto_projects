@@ -1,3 +1,6 @@
+import hashlib
+import heapq
+import json
 import numpy as np
 from itertools import product
 from pathlib import Path
@@ -5,6 +8,8 @@ from scipy.spatial import distance
 
 
 ENC_FILE = Path(__file__).resolve().with_name("task14.txt")
+CACHE_FILE = Path(__file__).resolve().with_name("attack_cache.json")
+TOP_K = 10
 
 LFSRS = {
     1: (13, np.array([1, 2, 4, 6, 7, 10, 11, 13])),
@@ -54,22 +59,60 @@ def read_tokens():
     return tokens
 
 
+def cache_key(z, L, taps):
+    """Hash of everything the attack result depends on: the keystream,
+    the LFSR length and its taps. Change any of them and the key changes."""
+    data = "".join(map(str, z)) + f"|{L}|" + ",".join(map(str, taps))
+    return hashlib.sha256(data.encode("ascii")).hexdigest()
+
+
+def load_cache():
+    if CACHE_FILE.exists():
+        return json.loads(CACHE_FILE.read_text())
+    return {}
+
+
+def save_cache(cache):
+    CACHE_FILE.write_text(json.dumps(cache, indent=2))
+
+
+def attack_lfsr(z, L, taps, k=TOP_K):
+    """Try all 2**L initial states and return the k best guesses,
+    as [initial_state, p*] pairs, best first (largest |p* - 0.5|)."""
+    guesses = ((pstar(lfsr_sequence(init, taps, len(z)), z), init)
+               for init in init_u(L))
+    top = heapq.nlargest(k, guesses, key=lambda g: abs(g[0] - 0.5))
+    return [[init, float(p)] for p, init in top]
+
+
+def best_guesses(z, L, taps, cache):
+    """Return the top guesses for this LFSR, from the cache if present,
+    otherwise by brute force (and then store them in the cache)."""
+    key = cache_key(z, L, taps)
+    if key in cache:
+        return cache[key]["top"], True
+    top = attack_lfsr(z, L, taps)
+    cache[key] = {"L": L, "taps": [int(t) for t in taps], "top": top}
+    save_cache(cache)
+    return top, False
+
+
 if __name__ == "__main__":
     z = [int(b) for b in "".join(read_tokens())]   # keystream as ints
 
+    cache = load_cache()
     keys = []
 
     for i, (L, taps) in LFSRS.items():
-        best_init, best_p = None, None
-        for init in init_u(L):            # all 2**L initial states
-            u = lfsr_sequence(init, taps, len(z))
-            p = pstar(u, z)
-            if best_p is None or abs(p - 0.5) > abs(best_p - 0.5):
-                best_init, best_p = init, p
+        top, cached = best_guesses(z, L, taps, cache)
+        best_init, best_p = top[0]
         keys.append(best_init)
-        print(f"LFSR {i}: L = {L}, taps: {taps}")
+        print(f"LFSR {i}: L = {L}, taps: {taps}", "(cached)" if cached else "(computed)")
         print("  Best initial state:", best_init)
         print("  Best correlation value:", best_p)
+        print(f"  Top {len(top)} guesses:")
+        for init, p in top:
+            print(f"    {init}  p* = {p:.4f}")
 
     print(keys)
     maj = majority_logic(keys, len(z))
