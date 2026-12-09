@@ -1,8 +1,8 @@
-import numpy as np
 from itertools import product
 from pathlib import Path
-from scipy.spatial import distance
 
+import numpy as np
+from scipy.spatial import distance
 
 ENC_FILE = Path(__file__).resolve().with_name("task14.txt")
 
@@ -20,7 +20,7 @@ def read_tokens():
 
 
 def init_u(length):
-    # Generates all possible initial states of a given length as a bitstring 
+    # Generates all possible initial states of a given length as a bitstring
     for bits in product("01", repeat=length):
         yield "".join(bits)
 
@@ -38,13 +38,15 @@ def pstar(u, z):
     u = np.array(u, dtype=int)
     z = np.array(z, dtype=int)
 
-    return 1 - distance.hamming(u, z) 
+    return 1 - distance.hamming(u, z)
 
 
 def verify_key(initial_states, N):
     # Generates the majority logic sequence from the given initial states of LFSRs
-    sequences = [lfsr_sequence(state, taps, N)
-                 for state, (L, taps) in zip(initial_states, LFSRS.values())]
+    sequences = [
+        lfsr_sequence(state, taps, N)
+        for state, (L, taps) in zip(initial_states, LFSRS.values())
+    ]
     # Transpose to get bits at each position
     transposed = np.array(sequences).T
     majority_sequence = []
@@ -52,10 +54,10 @@ def verify_key(initial_states, N):
         majority_bit = int(np.sum(bits) > len(bits) / 2)
         majority_sequence.append(majority_bit)
     return majority_sequence
-  
+
 
 if __name__ == "__main__":
-    z = [int(b) for b in "".join(read_tokens())]   # keystream as ints
+    z = [int(b) for b in "".join(read_tokens())]  # keystream as ints
 
     N = len(z)
     keys = []
@@ -66,7 +68,7 @@ if __name__ == "__main__":
 
     for i, (L, taps) in LFSRS.items():
         best_init, best_p = None, None
-        for init in init_u(L):            # all 2**L initial states
+        for init in init_u(L):  # all 2**L initial states
             u = lfsr_sequence(init, taps, len(z))
             est_p = pstar(u, z)
             if best_p is None or abs(est_p - 0.5) > abs(best_p - 0.5):
@@ -74,7 +76,7 @@ if __name__ == "__main__":
         keys.append(best_init)
         print(f"{i:<6}{L:<5}{best_init:<20}{best_p:.4f}")
 
-    print(f"\nRecovered key K = (K1, K2, K3):")
+    print("\nRecovered key K = (K1, K2, K3):")
     for i, k in enumerate(keys, start=1):
         print(f"  K{i} = {k}")
 
