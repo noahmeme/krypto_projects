@@ -33,9 +33,14 @@ def pstar(u, z):
     z = np.array(z, dtype=int)
     return 1 - distance.hamming(u, z)   # hamming() is already normalised by N
 
+    p_star_value = 1 -  dist / N
+
+    return p_star_value
 
 def read_tokens():
-    return ENC_FILE.read_text(encoding="ascii").split()
+    lines = ENC_FILE.read_text(encoding="ascii").split()
+    tokens = list("".join(lines))
+    return tokens
 
 
 if __name__ == "__main__":
