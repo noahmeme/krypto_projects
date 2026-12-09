@@ -13,24 +13,36 @@ LFSRS = {
 }
 
 
+def read_tokens():
+    lines = ENC_FILE.read_text(encoding="ascii").split()
+    tokens = list("".join(lines))
+    return tokens
+
+
 def init_u(length):
-    """Yield every possible initial state of `length` bits, as strings,
-    from "00...0" to "11...1" (2**length states in total)."""
+    # Generates all possible initial states of a given length as a bitstring 
     for bits in product("01", repeat=length):
         yield "".join(bits)
 
 
 def lfsr_sequence(init_state, taps, N):
-    """init_state: string/list of L bits (u_0..u_{L-1}).
-    u_i = sum_{j in taps} u_{i-j}  (mod 2)"""
+    # Generates the output sequence of an LFSR given an initial state, tap positions, and desired length N
     s = [int(b) for b in init_state]
     while len(s) < N:
         s.append(sum(s[-j] for j in taps) % 2)
     return s[:N]
 
-def majority_logic(initial_states, N):
-    """Given the initial states of LFSR 1, 2, 3 (as strings, in that order),
-    return the majority vote of their first N output bits."""
+
+def pstar(u, z):
+    # Computes the correlation between two binary sequences u and z using Hamming distance
+    u = np.array(u, dtype=int)
+    z = np.array(z, dtype=int)
+
+    return 1 - distance.hamming(u, z) 
+
+
+def verify_key(initial_states, N):
+    # Generates the majority logic sequence from the given initial states of LFSRs
     sequences = [lfsr_sequence(state, taps, N)
                  for state, (L, taps) in zip(initial_states, LFSRS.values())]
     # Transpose to get bits at each position
@@ -40,38 +52,34 @@ def majority_logic(initial_states, N):
         majority_bit = int(np.sum(bits) > len(bits) / 2)
         majority_sequence.append(majority_bit)
     return majority_sequence
-
-
-def pstar(u, z):
-    u = np.array(u, dtype=int)
-    z = np.array(z, dtype=int)
-    return 1 - distance.hamming(u, z)   # hamming() is already normalised by N
-
-
-def read_tokens():
-    lines = ENC_FILE.read_text(encoding="ascii").split()
-    tokens = list("".join(lines))
-    return tokens
-
+  
 
 if __name__ == "__main__":
     z = [int(b) for b in "".join(read_tokens())]   # keystream as ints
 
+    N = len(z)
     keys = []
+
+    print(f"Correlation attack on {N} keystream bits\n")
+    print(f"{'LFSR':<6}{'L':<5}{'Initial state':<20}{'p*':<10}")
+    print("-" * 41)
 
     for i, (L, taps) in LFSRS.items():
         best_init, best_p = None, None
         for init in init_u(L):            # all 2**L initial states
             u = lfsr_sequence(init, taps, len(z))
-            p = pstar(u, z)
-            if best_p is None or abs(p - 0.5) > abs(best_p - 0.5):
-                best_init, best_p = init, p
+            est_p = pstar(u, z)
+            if best_p is None or abs(est_p - 0.5) > abs(best_p - 0.5):
+                best_init, best_p = init, est_p
         keys.append(best_init)
-        print(f"LFSR {i}: L = {L}, taps: {taps}")
-        print("  Best initial state:", best_init)
-        print("  Best correlation value:", best_p)
+        print(f"{i:<6}{L:<5}{best_init:<20}{best_p:.4f}")
 
-    print(keys)
-    maj = majority_logic(keys, len(z))
-    print("Majority logic result:", "".join(map(str, maj)))
-    print("Matches keystream:", maj == z)
+    print(f"\nRecovered key K = (K1, K2, K3):")
+    for i, k in enumerate(keys, start=1):
+        print(f"  K{i} = {k}")
+
+    maj = verify_key(keys, N)
+    matches = sum(a == b for a, b in zip(maj, z))
+    print("\nVerification (majority regenerated sequences vs keystream):")
+    print(f"  Matching bits: {matches}/{N}")
+    print("  Key is correct" if matches == N else "  Key is NOT correct")
