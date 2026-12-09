@@ -28,6 +28,19 @@ def lfsr_sequence(init_state, taps, N):
         s.append(sum(s[-j] for j in taps) % 2)
     return s[:N]
 
+def majority_logic(initial_states, N):
+    """Given the initial states of LFSR 1, 2, 3 (as strings, in that order),
+    return the majority vote of their first N output bits."""
+    sequences = [lfsr_sequence(state, taps, N)
+                 for state, (L, taps) in zip(initial_states, LFSRS.values())]
+    # Transpose to get bits at each position
+    transposed = np.array(sequences).T
+    majority_sequence = []
+    for bits in transposed:
+        majority_bit = int(np.sum(bits) > len(bits) / 2)
+        majority_sequence.append(majority_bit)
+    return majority_sequence
+
 
 def pstar(u, z):
     u = np.array(u, dtype=int)
@@ -44,6 +57,8 @@ def read_tokens():
 if __name__ == "__main__":
     z = [int(b) for b in "".join(read_tokens())]   # keystream as ints
 
+    keys = []
+
     for i, (L, taps) in LFSRS.items():
         best_init, best_p = None, None
         for init in init_u(L):            # all 2**L initial states
@@ -51,7 +66,12 @@ if __name__ == "__main__":
             p = pstar(u, z)
             if best_p is None or abs(p - 0.5) > abs(best_p - 0.5):
                 best_init, best_p = init, p
+        keys.append(best_init)
         print(f"LFSR {i}: L = {L}, taps: {taps}")
         print("  Best initial state:", best_init)
         print("  Best correlation value:", best_p)
 
+    print(keys)
+    maj = majority_logic(keys, len(z))
+    print("Majority logic result:", "".join(map(str, maj)))
+    print("Matches keystream:", maj == z)
