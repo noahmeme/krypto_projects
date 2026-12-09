@@ -1,6 +1,7 @@
 .DS_Store
 .venv
 .idea
+__pycache__/
 
 # Extra files for project one that have to be downloaded and placed in folder manually.
 /project_1/GaussBin.exe

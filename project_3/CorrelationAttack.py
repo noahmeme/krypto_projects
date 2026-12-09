@@ -1,11 +1,10 @@
 import numpy as np
-import random
+from itertools import product
 from pathlib import Path
 from scipy.spatial import distance
 
 
 ENC_FILE = PRIMES_FILE = Path(__file__).resolve().with_name("task14.txt")
-SEED = 42
 
 LFSRS = {
     1: (13, np.array([1, 2, 4, 6, 7, 10, 11, 13])),
@@ -14,9 +13,11 @@ LFSRS = {
 }
 
 
-def init_u(length, seed):
-    rng = random.Random(seed) if seed is not None else random.Random()
-    return "".join(rng.choices("01", k=length))
+def init_u(length):
+    """Yield every possible initial state of `length` bits, as strings,
+    from "00...0" to "11...1" (2**length states in total)."""
+    for bits in product("01", repeat=length):
+        yield "".join(bits)
 
 
 def lfsr_sequence(init_state, taps, N):
@@ -46,10 +47,14 @@ def read_tokens():
 if __name__ == "__main__":
     z = [int(b) for b in "".join(read_tokens())]   # keystream as ints
 
-    L, taps = LFSRS[1]
-    init = init_u(L, seed=SEED)       # 13 bits for LFSR 1
-    u = lfsr_sequence(init, taps, len(z))
-
-    print("init:", init)
-    print("p* =", pstar(u, z))
+    L, taps = LFSRS[2]
+    best_init, best_p = None, None
+    for init in init_u(L):            # all 2**L initial states
+        u = lfsr_sequence(init, taps, len(z))
+        p = pstar(u, z)
+        if best_p is None or abs(p - 0.5) > abs(best_p - 0.5):
+            best_init, best_p = init, p
+    print("LSFR: ", L, "taps:", taps)
+    print("Best initial state:", best_init)
+    print("Best correlation value:", best_p)
 
